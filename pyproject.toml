@@ -1,0 +1,7 @@
+[project]
+name = "helix-lending-de-submission"
+version = "0.1.0"
+description = "submission"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = []
