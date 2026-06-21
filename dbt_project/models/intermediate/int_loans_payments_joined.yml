@@ -1,0 +1,14 @@
+version: 2
+
+models:
+  - name: int_loans_payments_joined
+    description: Loan-payment event grain model built from stg_loans left-joined to stg_payments on loan_id.
+    columns:
+      - name: loan_id
+        description: Loan identifier from stg_loans.
+        data_tests:
+          - not_null
+      - name: customer_id
+        description: Customer identifier associated with the loan.
+      - name: payment_id
+        description: Payment event identifier from stg_payments.

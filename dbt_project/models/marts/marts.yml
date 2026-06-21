@@ -1,0 +1,40 @@
+version: 2
+
+models:
+  - name: mart_30d_delinquency_rate_by_product
+    description: 30-day delinquency rates by loan product using loan-level payment recency.
+    columns:
+      - name: product_type
+        description: Canonical loan product type.
+        data_tests:
+          - not_null
+      - name: eligible_loans
+        description: Count of loans included in delinquency denominator.
+        data_tests:
+          - not_null
+      - name: delinquent_30d_loans
+        description: Count of eligible loans with no payment in the last 30 days.
+        data_tests:
+          - not_null
+      - name: delinquency_30d_rate
+        description: delinquent_30d_loans / eligible_loans.
+        data_tests:
+          - dbt_utils.accepted_range:
+              min_value: 0
+              max_value: 1
+
+  - name: mart_customers_inconsistent_payments
+    description: Customers with payment behavior inconsistent with loan terms, with reason categories.
+    columns:
+      - name: customer_id
+        description: Customer identifier.
+        data_tests:
+          - not_null
+          - unique
+      - name: inconsistent_loan_count
+        description: Number of inconsistent loans for the customer.
+        data_tests:
+          - dbt_utils.accepted_range:
+              min_value: 1
+      - name: inconsistency_reasons
+        description: Comma-separated reason categories detected for the customer.

@@ -86,12 +86,15 @@ based on the descriptions in sources.yml, add more dbt tests, like accepted_valu
 remove product_type data_Tests from source, add to stg_loans
 
 
-### Prompt 3
+### Prompt 5
 **Asked:**
+create a joined result using stg_loans left join stg_payments using loan_id, then create two dbt models that can answer these two questions:
+
+- What is our 30-day delinquency rate by loan product?
+- Which customers have payments inconsistent with their loan terms?
 **Got:**
 **Did:**
-
-(continue as needed)
+used as-is
 
 ---
 
@@ -112,12 +115,20 @@ When I execute dagster dev
 **What I did instead:**
 Ask AI to use dg dev and at the same time use dbt component in Dagster
 
-### Example 2
+### Prompt 2
 **Context:**
+first prompt
 **What the AI suggested:**
+suggest the duckdb path to use ./dbt_project/local.duckdb
 **What was wrong with it:**
+dagster write data into two paths
+./dagster_project/defs/.local_defs_state/DbtProjectComponent__dbt_project__/project/local.duckdb
+./dbt_project/local.duckdb
 **How I caught it:**
+dagster ingested data, dbt also run success in dagster, but cannot be seen in local.duckdb
 **What I did instead:**
+find . -name "*.duckdb"
+then hardcode the path with env for local (not the best way for production)
 
 ---
 
@@ -129,8 +140,11 @@ why.
 
 ### Override 1
 **The AI suggested:**
+Ask AI to use dg dev and at the same time use dbt component in Dagster
 **I chose instead:**
+I fix the dagster snytax my own
 **Reasoning:**
+because AI still don't have the latest dagster documentation to help me write dagster code and fix at one shot
 
 ---
 
