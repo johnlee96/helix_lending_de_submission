@@ -22,14 +22,32 @@ sources:
             description: Original loan amount in USD.
           - name: interest_rate
             description: Annual interest rate, percentage points (e.g. 7.25 = 7.25%).
+            data_tests:
+              - not_null
+              - dbt_utils.accepted_range:
+                  min_value: 0
+                  max_value: 100
           - name: term_months
             description: Loan term in months.
+            data_tests:
+              - not_null
+              - dbt_utils.accepted_range:
+                  min_value: 1
+                  max_value: 600
           - name: origination_date
             description: Date the loan was originated.
+            data_tests:
+              - not_null
           - name: origination_channel
             description: Channel that originated the loan.
+            data_tests:
+              - not_null
           - name: status
             description: Current loan status.
+            data_tests:
+              - not_null
+              # - accepted_values:
+              #     values: ['active', 'paid_off', 'defaulted', 'delinquent']
           - name: borrower_info
             description: JSON-encoded snapshot of borrower attributes at origination.
       
@@ -42,15 +60,19 @@ sources:
             description: FK to loans table. Expected to reference valid loan_id values.
             data_tests:
               - not_null
-              - dbt_utils.relationships_where:
-                  arguments:
-                    to: source('raw', 'loans')
-                    field: loan_id
+              # - dbt_utils.relationships_where:
+              #     arguments:
+              #       to: source('raw', 'loans')
+              #       field: loan_id
           - name: amount
             description: Payment amount in USD.
           - name: timestamp
             description: ISO-8601 timestamp. Timezone handling is responsibility of data consumer.
+            data_tests:
+              - not_null
           - name: payment_method
             description: Nested structure. Type and details vary by method.
+            data_tests:
+              - not_null
           - name: metadata
             description: Optional. Not all events carry it.

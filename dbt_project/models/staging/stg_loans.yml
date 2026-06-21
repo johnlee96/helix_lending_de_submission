@@ -1,0 +1,12 @@
+version: 2
+
+models:
+  - name: stg_loans
+    description: Staging model for loans with data quality tests
+    columns:
+      - name: product_type
+        description: "One of: personal, auto, mortgage, student."
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: ['personal', 'auto', 'mortgage', 'student']

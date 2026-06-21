@@ -69,6 +69,23 @@ dagster-dg-cli added in pyproject.toml and dbt component is added and replace db
 **Did:**
 used as-is
 
+
+### Prompt 3
+**Asked:**
+Constraint Error: Violates foreign key constraint because key "loan_id: L0115256" does not exist in the referenced table
+
+due to the error above, remove the relationships_where from source, create a singular test to show all the keys that exist in payments table but not exist in loans table.
+
+based on the descriptions in sources.yml, add more dbt tests, like accepted_values, accepted_range
+
+**Got:**
+**Did:**
+
+### Prompt 4
+**Asked:**
+remove product_type data_Tests from source, add to stg_loans
+
+
 ### Prompt 3
 **Asked:**
 **Got:**

@@ -87,7 +87,11 @@ def get_max_payment_timestamp(conn: duckdb.DuckDBPyConnection) -> Optional[datet
         "SELECT MAX(timestamp) as max_ts FROM main.payments WHERE timestamp IS NOT NULL"
     ).fetchall()
     if result and result[0][0]:
-        return result[0][0]
+        # Ensure timezone-naive for comparison consistency
+        ts = result[0][0]
+        if hasattr(ts, 'tzinfo') and ts.tzinfo is not None:
+            return ts.replace(tzinfo=None)
+        return ts
     return None
 
 
@@ -231,6 +235,9 @@ def payments(config: PaymentsConfig) -> dict:
                 # Parse timestamp
                 try:
                     timestamp = date_parser.parse(data['timestamp'])
+                    # Ensure timezone-naive for comparison consistency
+                    if timestamp.tzinfo is not None:
+                        timestamp = timestamp.replace(tzinfo=None)
                 except (ValueError, TypeError, KeyError):
                     timestamp = None
                 
