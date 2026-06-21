@@ -1,0 +1,56 @@
+version: 2
+
+sources:
+  - name: raw
+    description: Raw source data ingested from CSV and JSONL files
+    database: local
+    schema: main
+    tables:
+      - name: loans
+        description: Loan origination records. A flat CSV of loan origination records.
+        columns:
+          - name: loan_id
+            description: Loan identifier. Expected to be unique.
+            data_tests:
+              - not_null
+              - unique
+          - name: customer_id
+            description: FK to a customer master (not provided in this assessment).
+          - name: product_type
+            description: "One of: personal, auto, mortgage, student."
+          - name: principal_amount
+            description: Original loan amount in USD.
+          - name: interest_rate
+            description: Annual interest rate, percentage points (e.g. 7.25 = 7.25%).
+          - name: term_months
+            description: Loan term in months.
+          - name: origination_date
+            description: Date the loan was originated.
+          - name: origination_channel
+            description: Channel that originated the loan.
+          - name: status
+            description: Current loan status.
+          - name: borrower_info
+            description: JSON-encoded snapshot of borrower attributes at origination.
+      
+      - name: payments
+        description: Payment events. Newline-delimited JSON. Each line is one payment event.
+        columns:
+          - name: payment_id
+            description: Payment event ID. Expected to be unique per logical payment.
+          - name: loan_id
+            description: FK to loans table. Expected to reference valid loan_id values.
+            data_tests:
+              - not_null
+              - dbt_utils.relationships_where:
+                  arguments:
+                    to: source('raw', 'loans')
+                    field: loan_id
+          - name: amount
+            description: Payment amount in USD.
+          - name: timestamp
+            description: ISO-8601 timestamp. Timezone handling is responsibility of data consumer.
+          - name: payment_method
+            description: Nested structure. Type and details vary by method.
+          - name: metadata
+            description: Optional. Not all events carry it.

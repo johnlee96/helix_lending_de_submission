@@ -1,0 +1,9 @@
+dbt_project:
+  outputs:
+    dev:
+      type: duckdb
+      path: './local.duckdb'
+      schema: main
+      threads: 4
+      timeout_seconds: 300
+  target: dev

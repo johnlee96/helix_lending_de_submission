@@ -1,0 +1,24 @@
+
+# Name your project! Project names should be <=11 characters.
+name: 'dbt_project'
+version: '1.0.0'
+config-version: 2
+
+# This sets the `raw-sql` directory. By default, you'll only compile SQL in the `models/` directory.
+# in-docs-dir: "./data-docs"
+
+profile: 'dbt_project'
+
+model-paths: ["models"]
+
+target-path: "target"
+clean-targets:
+  - "target"
+  - "dbt_packages"
+  - "build"
+
+models:
+  dbt_project:
+    materialized: view
+    staging:
+      +materialized: table

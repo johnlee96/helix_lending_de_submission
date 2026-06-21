@@ -1,0 +1,11 @@
+type: dagster_dbt.DbtProjectComponent
+
+attributes:
+  project: '{{ project_root }}/dbt_project'
+  cli_args:
+    - run
+  include_metadata:
+    - row_count
+    - column_metadata
+  translation:
+    group_name: elt
