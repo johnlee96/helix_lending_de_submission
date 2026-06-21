@@ -2,7 +2,8 @@ dbt_project:
   outputs:
     dev:
       type: duckdb
-      path: './local.duckdb'
+      path: "{{ env_var('DBT_DUCKDB_PATH') }}"
+      database: local
       schema: main
       threads: 4
       timeout_seconds: 300
