@@ -8,3 +8,12 @@ dbt_project:
       threads: 4
       timeout_seconds: 300
   target: dev
+
+elementary:
+  outputs:
+    dev:
+      type: duckdb
+      path: "{{ env_var('DBT_DUCKDB_PATH') }}"
+      schema: main_elementary
+      threads: 4
+  target: dev

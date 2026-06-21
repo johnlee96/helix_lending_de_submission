@@ -96,6 +96,10 @@ create a joined result using stg_loans left join stg_payments using loan_id, the
 **Did:**
 used as-is
 
+### Prompt 6
+**Asked:**
+add elementary-data==0.24.1 in dependencies and create a dagster asset to output the result edr report after the dbt finish run
+
 ---
 
 ## Where the AI was wrong, incomplete, or wrong-but-plausible
@@ -154,10 +158,13 @@ because AI still don't have the latest dagster documentation to help me write da
 A: The dbt test is added in advance so the payments table cannot be ingested. I have to remove the foreign key constraint.
 
 Where did you trust the AI in this work? Where did you refuse to? Why?
+setup dagster dbt environment is really something we cannot rely on AI. I have to debug the error, slowly that I create on my own.
 
 What surprised you about working with the AI on this assessment — positively
 or negatively?
+setup part, because it is depending on the tool itself, if the tool updated too frequent, then AI may not be up to date. but sql and python coding is definitely help a lot, we just need to validate the result
 
 If you had this assessment to do again, how would you change how you used AI?
+again i won't use it in the setup up, but creating mart model for analysis, create sql and tests.
 
 (your reflection here)

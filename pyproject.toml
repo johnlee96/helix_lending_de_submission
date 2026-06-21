@@ -14,6 +14,7 @@ dependencies = [
   # dbt
   "dbt-core==1.10.22",
   "dbt-duckdb==1.10.1",
+  "elementary-data==0.24.1",
   
   # Data processing
   "pandas==3.0.3",

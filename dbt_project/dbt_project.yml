@@ -22,3 +22,6 @@ models:
     materialized: view
     staging:
       +materialized: table
+
+  elementary:
+    +schema: elementary

@@ -1,18 +1,32 @@
 import csv
 import json
+import os
 import duckdb
+import shutil
+import subprocess
+import sys
 from pathlib import Path
 from datetime import datetime
 from dateutil import parser as date_parser
 from typing import Optional
 
-from dagster import asset, Config
+from dagster import (
+    AssetExecutionContext,
+    Config,
+    Failure,
+    MaterializeResult,
+    MetadataValue,
+    asset,
+)
 
 
 # Get the path to the workspace data directory
 WORKSPACE_ROOT = Path(__file__).parent.parent
 DATA_DIR = WORKSPACE_ROOT / "data"
 DB_PATH = WORKSPACE_ROOT / "dbt_project" / "local.duckdb"
+DBT_PROJECT_DIR = WORKSPACE_ROOT / "dbt_project"
+EDR_TARGET_DIR = WORKSPACE_ROOT / "output"
+EDR_REPORT_PATH = EDR_TARGET_DIR / "edr_report.html"
 
 
 class LoansConfig(Config):
@@ -27,9 +41,30 @@ class PaymentsConfig(Config):
     full_load: bool = False  # If True, truncate and reload; if False, incremental
 
 
+class ElementaryReportConfig(Config):
+    """Configuration for Elementary report generation."""
+    report_path: str = str(EDR_REPORT_PATH)
+    days_back: int = 30
+
+
 def get_db_connection() -> duckdb.DuckDBPyConnection:
     """Get or create a DuckDB connection"""
     return duckdb.connect(str(DB_PATH))
+
+
+def get_edr_executable() -> str:
+    """Locate the Elementary CLI installed in the current environment."""
+    env_edr = Path(sys.executable).with_name("edr")
+    if env_edr.exists():
+        return str(env_edr)
+
+    edr_on_path = shutil.which("edr")
+    if edr_on_path:
+        return edr_on_path
+
+    raise Failure(
+        "Could not find the 'edr' CLI. Install dependencies so Elementary is available."
+    )
 
 
 def create_loans_table(conn: duckdb.DuckDBPyConnection) -> None:
@@ -286,4 +321,69 @@ def payments(config: PaymentsConfig) -> dict:
         }
     finally:
         conn.close()
+
+
+@asset(
+    group_name="observability",
+    deps=[
+        "mart_30d_delinquency_rate_by_product",
+        "mart_customers_inconsistent_payments",
+    ],
+)
+def elementary_report(
+    context: AssetExecutionContext,
+    config: ElementaryReportConfig,
+) -> MaterializeResult:
+    """Generate an Elementary HTML report after the dbt asset graph completes."""
+    EDR_TARGET_DIR.mkdir(parents=True, exist_ok=True)
+    report_path = Path(config.report_path)
+    report_path.parent.mkdir(parents=True, exist_ok=True)
+
+    command = [
+        get_edr_executable(),
+        "report",
+        "--project-dir",
+        str(DBT_PROJECT_DIR),
+        "--profiles-dir",
+        str(DBT_PROJECT_DIR),
+        "--profile-target",
+        "dev",
+        "--project-profile-target",
+        "dev",
+        "--target-path",
+        str(EDR_TARGET_DIR),
+        "--file-path",
+        str(report_path),
+        "--days-back",
+        str(config.days_back),
+        "--select",
+        "last_invocation",
+    ]
+
+    result = subprocess.run(
+        command,
+        cwd=str(DBT_PROJECT_DIR),
+        env={**os.environ, "DBT_DUCKDB_PATH": str(DB_PATH)},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    if result.returncode != 0:
+        raise Failure(
+            description="Elementary report generation failed.",
+            metadata={
+                "stdout": MetadataValue.text(result.stdout or ""),
+                "stderr": MetadataValue.text(result.stderr or ""),
+                "command": MetadataValue.text(" ".join(command)),
+            },
+        )
+
+    return MaterializeResult(
+        metadata={
+            "report_path": MetadataValue.path(str(report_path)),
+            "target_path": MetadataValue.path(str(EDR_TARGET_DIR)),
+            "stdout": MetadataValue.text(result.stdout or ""),
+        }
+    )
 
