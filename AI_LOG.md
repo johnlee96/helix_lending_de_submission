@@ -1,41 +1,17 @@
 # AI Collaboration Log
 
 > This file is mandatory. Submissions without it will not be evaluated.
-> Use this template or write your own format — the structure matters less
-> than the substance.
-
----
 
 ## Tools used
 
-List the GenAI tools you used in this assessment and what you used each for.
-
-Example:
-- ChatGPT (GPT-4o): exploratory prompting, brainstorming schema options
-- GitHub Copilot: in-editor autocomplete while writing transformation code
-- Cursor: refactoring passes and test scaffolding
-
-Tools used:
-- IDE: VS Code
-- Agent: GitHub Copilot
-- mode: Agent
-- model: Auto
-
----
+- VS Code
+- GitHub Copilot: Agent mode and Auto model
 
 ## Major prompts
 
-You don't need to log every prompt. Log the ones that materially shaped the
-work — the ones where you were figuring something out, not just typing
-faster. 5–10 entries is about right.
-
-For each:
-- What you asked
-- What you got
-- What you did with it (used as-is, modified, rejected)
-
 ### Prompt 1
 **Asked:**
+
 role: you are analytics engineer, expert in dagster (1.13.10 (core) / 0.29.10 (libraries)]), dbt core (1.10.22) and dbt-duckdb (1.10.1). use dagster-expert skills and using-dbt-for-analytics-engineering skills for the following tasks.
 context: you need to ingest loans.csv and payments.jsonl (from data folder) into duckdb as tables, the table schema follows both specified in data_dictionary.md and accepted by duckdb. loan_id from loans table is the primary key so add dbt tests not_null and unique, the loan_id in payments table is the foreign key so add test not null and referential integrity check using dbt_utils package.
 actions: 
@@ -54,7 +30,8 @@ modified
 3. Fix dbt tests reference (dbt_utils.referential_integrity to dbt_utils.relationships_where)
 
 ### Prompt 2
-**Asked:**
+**Asked:** 
+
 Context: 
 1. SupersessionWarning: Function `dev_command` is superseded and its usage is discouraged. Use 'dg dev' instead.
 2. dbt component is not used in Dagster
@@ -69,61 +46,82 @@ dagster-dg-cli added in pyproject.toml and dbt component is added and replace db
 **Did:**
 used as-is
 
-
 ### Prompt 3
 **Asked:**
-Constraint Error: Violates foreign key constraint because key "loan_id: L0115256" does not exist in the referenced table
-
-due to the error above, remove the relationships_where from source, create a singular test to show all the keys that exist in payments table but not exist in loans table.
-
-based on the descriptions in sources.yml, add more dbt tests, like accepted_values, accepted_range
+Remove the source-level referential test that failed during payments ingestion, add a singular test for unmatched `loan_id` values, and add more source tests like `accepted_values` and `accepted_range`.
 
 **Got:**
+A recommendation to move away from the failing foreign-key-style source test.
+
 **Did:**
+use as-is
 
 ### Prompt 4
 **Asked:**
-remove product_type data_Tests from source, add to stg_loans
+Move `product_type` validation out of the raw source and into `stg_loans`.
 
+**Got:**
+A staging-layer validation plan.
+
+**Did:**
+use as-is
 
 ### Prompt 5
 **Asked:**
-create a joined result using stg_loans left join stg_payments using loan_id, then create two dbt models that can answer these two questions:
+Build a joined result from `stg_loans` and `stg_payments`, then create two mart models for delinquency by product and payment inconsistency by customer.
 
-- What is our 30-day delinquency rate by loan product?
-- Which customers have payments inconsistent with their loan terms?
 **Got:**
+A layered model plan with an intermediate join and two marts.
+
 **Did:**
-used as-is
+use as-is
 
 ### Prompt 6
 **Asked:**
-add elementary-data==0.24.1 in dependencies and create a dagster asset to output the result edr report after the dbt finish run
+Add `elementary-data==0.24.1` and create a Dagster asset that outputs the Elementary report after dbt finishes.
 
----
+**Got:**
+A report-generation asset, but the first attempt produced a blank report.
+
+**Did:**
+modified
+I corrected the profile/schema assumptions and aligned Elementary with the same DuckDB file used by dbt.
+
+### Prompt 7
+**Asked:**
+Add dbt unit tests for transformation logic and at least one dbt end-to-end test on a small fixture.
+
+**Got:**
+Unit-test scaffolding, but the first draft was unstable and kept shifting the model logic.
+
+**Did:**
+modified
+I stop the agent from keep running, keep the only unit test that working.
 
 ## Where the AI was wrong, incomplete, or wrong-but-plausible
 
-**Minimum 2 examples.** This is the heart of the log. We want to see that
-you read what the AI gave you and judged it, rather than accepting it.
-
-### Prompt 1
+### Wrong example 1
 **Context:**
-I want AI to use the dg cli and dbt component in dagster
+I needed the Dagster dev workflow to use `dg` and the dbt component.
+
 **What the AI suggested:**
-AI suggested the dagster only and dbt component is not added
+It suggested the older Dagster setup.
+
 **What was wrong with it:**
-SupersessionWarning: Function `dev_command` is superseded and its usage is discouraged. Use 'dg dev' instead.
-**How I caught it:**
-When I execute dagster dev
-**What I did instead:**
-Ask AI to use dg dev and at the same time use dbt component in Dagster
+It should have suggested at least the dbt component since i have mentioned in the first prompt.
 
-### Prompt 2
-**Context:**
-first prompt
+**How I caught it:**
+Dagster emitted a supersession warning when I ran the project.
+
+**What I did instead:**
+I switched to `dg dev` and component-based dbt loading, manually fix.
+
+### Wrong example 2
+**Context:** I needed Dagster and dbt to share the same DuckDB file.
+
 **What the AI suggested:**
-suggest the duckdb path to use ./dbt_project/local.duckdb
+A simple `./dbt_project/local.duckdb` path assumption.
+
 **What was wrong with it:**
 dagster write data into two paths
 ./dagster_project/defs/.local_defs_state/DbtProjectComponent__dbt_project__/project/local.duckdb
@@ -134,37 +132,25 @@ dagster ingested data, dbt also run success in dagster, but cannot be seen in lo
 find . -name "*.duckdb"
 then hardcode the path with env for local (not the best way for production)
 
----
 
 ## Where I overrode the AI's suggestion
 
-**Minimum 1 design or architectural decision.** Something where the AI's
-default answer was technically correct but you chose differently. Tell us
-why.
-
 ### Override 1
 **The AI suggested:**
-Ask AI to use dg dev and at the same time use dbt component in Dagster
-**I chose instead:**
-I fix the dagster snytax my own
-**Reasoning:**
-because AI still don't have the latest dagster documentation to help me write dagster code and fix at one shot
+Keep the old Dagster approach and patch only the warning.
 
----
+**I chose instead:**
+I rewired the project around the current `dg` workflow and component-based dbt loading.
+
+**Reasoning:**
+That matches the current Dagster direction better and avoids building on deprecated behavior.
 
 ## Reflection (150–200 words)
 
-1. Constraint Error: Violates foreign key constraint because key "loan_id: L0115256" does not exist in the referenced table
-A: The dbt test is added in advance so the payments table cannot be ingested. I have to remove the foreign key constraint.
+For the constraint error (foreign key loan_id: L0115256 not found in the referenced table), the dbt test was added in advance before I asked AI, and as a result the ingestion of the payments table was blocked. I didn't need AI to tell me, the dbt test I added in advance already indicated that the data was incomplete.
 
-Where did you trust the AI in this work? Where did you refuse to? Why?
-setup dagster dbt environment is really something we cannot rely on AI. I have to debug the error, slowly that I create on my own.
+I refused to trust AI for environment setup. Configuring the Dagster-dbt integration required hands-on debugging that AI couldn't reliably guide, small mismatches like main_elementary vs elementary across profiles.yml and dbt_project.yml would be easy to miss without prior dbt familiarity. AI falls behind on tooling that updates frequently, setup guidance became unreliable. I also won't use the AI result directly when documenting, I will use it to create the first draft then add my own words.
 
-What surprised you about working with the AI on this assessment — positively
-or negatively?
-setup part, because it is depending on the tool itself, if the tool updated too frequent, then AI may not be up to date. but sql and python coding is definitely help a lot, we just need to validate the result
+But for logic and queries, it was genuinely useful. I relied on it heavily for SQL and Python coding, it accelerated development significantly, though I always validated the output.
 
-If you had this assessment to do again, how would you change how you used AI?
-again i won't use it in the setup up, but creating mart model for analysis, create sql and tests.
-
-(your reflection here)
+If I repeated this assessment, I would skip AI entirely for setup, and lean on it more deliberately for mart model logic, SQL transforms, and test writing.

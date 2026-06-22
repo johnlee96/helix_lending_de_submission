@@ -1,247 +1,159 @@
 # Helix Lending Data Engineering Submission
 
-This repository contains a complete data pipeline for Helix Lending data ingestion and transformation.
+This repository implements a small local analytics stack for Helix Lending using Dagster, dbt, DuckDB, and Elementary.
+Raw CSV and JSONL files are ingested into DuckDB by Dagster assets, dbt models transform that data into staging and mart layers, and an Elementary HTML report is generated after dbt finishes.
 
 ## Project Structure
 
-```
+```text
 .
-├── data/                          # Source data files
-│   ├── loans.csv                  # Loan origination records
-│   ├── payments.jsonl             # Payment events (newline-delimited JSON)
-│   └── data_dictionary.md         # Schema documentation
-├── dbt_project/                   # dbt project for transformation layer
-│   ├── dbt_project.yml            # dbt configuration
-│   ├── profiles.yml               # DuckDB connection config
-│   ├── packages.yml               # Package dependencies
+├── data/
+│   ├── loans.csv
+│   ├── payments.jsonl
+│   └── data_dictionary.md
+├── dagster_project/
+│   ├── assets.py
+│   ├── definitions.py
+│   └── defs/
+├── dbt_project/
+│   ├── dbt_project.yml
+│   ├── profiles.yml
+│   ├── packages.yml
+│   ├── macros/
 │   ├── models/
-│   │   └── sources.yml            # Source definitions with tests
-│   └── tests/                     # Custom test definitions
-├── dagster_project/               # Dagster orchestration project
-│   ├── pyproject.toml             # Project dependencies
-│   ├── dagster.yaml               # Dagster configuration
-│   └── dagster_project/
-│       ├── assets/
-│       │   └── __init__.py        # Asset definitions (ingestion)
-│       └── definitions.py         # Dagster definitions
-├── pyproject.toml                 # Root project dependencies
-└── README.md                       # This file
+│   │   ├── staging/
+│   │   ├── intermediate/
+│   │   └── marts/
+│   └── tests/
+├── output/
+├── tests/
+├── pyproject.toml
+└── README.md
 ```
 
-## Quick Start
+## What Is In This Repo
 
-### 1. Install Dependencies
+- `data/` contains the source files and the data dictionary.
+- `dagster_project/` contains orchestration, ingestion assets, and the Dagster definitions entry point.
+- `dbt_project/` contains the transformation models, source definitions, tests, and dbt profile.
+- `output/` contains the elementary report and dbt docs as a result of elt job, the mart layer can be found in ./dbt_project/models/marts/.
+- `tests/` at the repository root contains nothing because I am using mainly dbt tests and they are found in ./dbt_project/tests/ sql files or ./dbt_project/models/ yml file.
+
+The main Dagster assets are `loans`, `payments`, and `elementary_report`.
+The dbt layers are split into staging, intermediate, and mart models so the business logic stays readable and testable.
+
+## How To Run It
+
+### 1. Install dependencies
+
+Use the locked environment if possible:
 
 ```bash
-pip install -e .
+uv sync
 ```
 
-This installs:
-- Dagster 1.13.10 and related packages
-- dbt-core 1.10.22 with dbt-duckdb adapter
-- Data processing libraries (pandas, duckdb, python-dateutil)
+### 2. Set the DuckDB path for dbt and Elementary
 
-### 2. Full Data Load (First Time)
+The dbt profile expects `DBT_DUCKDB_PATH` to point at the DuckDB file used by this project.
+Replace the .env in the repository root and execute the following:
+```bash
+set -a;source .env;set +a
+```
+
+or add `DBT_DUCKDB_PATH` when executing dbt cli:
+```bash
+cd dbt_project
+DBT_DUCKDB_PATH="/Users/jiunherng.lee/Downloads/helix_lending_de_submission/dbt_project/local.duckdb" dbt docs generate --static --target-path ../output
+```
+
+### 3. Start Dagster
+
+Run Dagster from the repository root:
 
 ```bash
-# From dagster_project directory
-cd dagster_project
-python -m dagster dev
+source .venv/bin/activate
+dg dev
 ```
 
-This starts the Dagster UI at http://localhost:3000
+Materialize the `elt_job` assets in Dagster to load the source data, build the dbt models, and generate the Elementary report.
 
-Then materialize the ingestion assets with full_load=True
+### 4. Run dbt directly
 
-### 3. Incremental Load (Subsequent Runs)
-
-Subsequent runs will automatically perform incremental loads:
-- **loans**: Loads rows where origination_date > existing max
-- **payments**: Loads rows where timestamp > existing max
-
-### 4. Run dbt Tests
+If you want to run dbt without Dagster, use the dbt project directory and the same DuckDB path:
 
 ```bash
 cd dbt_project
+dbt build
+```
+
+To run only tests:
+
+```bash
 dbt test
 ```
 
-This validates:
-- loans.loan_id is NOT NULL and UNIQUE
-- payments.loan_id is NOT NULL with valid foreign key reference
+To run only unit tests:
 
-## Data Pipeline Overview
-
-### Phase 1: Ingestion (Dagster Assets)
-
-Two Dagster assets load raw data into DuckDB:
-
-**ingest_loans_csv**
-- Reads data/loans.csv
-- Creates/updates main.loans table
-- Handles data type conversions and JSON fields
-- Supports both full and incremental loads
-
-**ingest_payments_jsonl**
-- Reads data/payments.jsonl (newline-delimited JSON)
-- Creates/updates main.payments table
-- Handles nested JSON structures
-- Supports both full and incremental loads
-
-### Phase 2: Validation (dbt Tests)
-
-The dbt project defines sources and tests:
-- **loans source tests**: NOT NULL, UNIQUE on loan_id
-- **payments source tests**: NOT NULL on loan_id, referential integrity check (FK → loans.loan_id)
-
-### Phase 3: Transformation (dbt Models)
-
-The dbt project can build models on top of the raw sources:
-```sql
-{% set loans = source('raw', 'loans') %}
-{% set payments = source('raw', 'payments') %}
--- Build transformations here
+```bash
+dbt test --select "test_type:unit"
 ```
 
-## Data Schemas
+### 5. Generate the Elementary report directly
 
-See [dbt_project/README.md](dbt_project/README.md) for detailed schema information including:
-- Column descriptions from data_dictionary.md
-- Data type mappings
-- Test configurations
+The report asset runs Elementary after dbt completes, but you can also generate the report manually:
 
-## Configuration
-
-### Database
-- **Type**: DuckDB
-- **Location**: `./local.duckdb` (created in workspace root)
-- **Schema**: main
-
-### Profiles
-- **dbt profiles.yml**: Located in dbt_project/
-- **Profile name**: dbt_project
-- **Target**: dev (DuckDB local)
-
-### Environment Variables
-
-None required for basic setup. Optional for advanced configurations:
-- Set `DAGSTER_HOME` to customize Dagster home directory
-- Set `DBT_PROFILES_DIR` if using different dbt directory structure
-
-## Key Design Decisions
-
-### Data Type Handling
-- **principal_amount, amount**: DECIMAL(12, 2) for financial accuracy
-- **interest_rate**: DECIMAL(5, 2) for percentage values
-- **timestamps**: TIMESTAMP with timezone support via dateutil.parser
-- **JSON fields**: Stored as VARCHAR strings for flexibility
-
-### Incremental Loading
-- **Strategy**: Max timestamp/date tracking per table
-- **loans**: Incremental on origination_date > max_existing_date
-- **payments**: Incremental on timestamp > max_existing_timestamp
-- **Error handling**: Malformed rows/JSON skipped gracefully
-
-### Foreign Key Relationship
-- **payments.loan_id** → **loans.loan_id**
-- Enforced at database level (DuckDB FK constraints)
-- Validated by dbt test: dbt_utils.referential_integrity
-
-## Testing & Validation
-
-### Data Quality Tests (dbt)
 ```bash
 cd dbt_project
-dbt test                           # Run all tests
-dbt test --select source:raw       # Test raw sources only
+edr report
 ```
 
-### Manual Validation (DuckDB)
-```bash
-duckdb ./local.duckdb
-SELECT COUNT(*) FROM main.loans;
-SELECT COUNT(*) FROM main.payments;
-SELECT COUNT(DISTINCT loan_id) FROM main.loans;
-```
+## Architectural Choices
 
-## Common Tasks
+### Dagster for orchestration
+Dagster is the orchestration layer because it gives a single asset graph for raw ingestion, dbt transformations, and report generation.
+That makes the pipeline easy to run locally and makes lineage visible in one place.
 
-### Check Data Load Status
-```bash
-# In DuckDB
-SELECT 
-  'loans' as table_name,
-  COUNT(*) as row_count,
-  MAX(_loaded_at) as last_loaded
-FROM main.loans
-UNION ALL
-SELECT 
-  'payments' as table_name,
-  COUNT(*) as row_count,
-  MAX(_loaded_at) as last_loaded
-FROM main.payments;
-```
+### Python ingestion assets for raw files
+The raw inputs are file-based, so Python assets are the simplest way to parse CSV and JSONL, normalize types, and upsert rows into DuckDB.
+Keeping ingestion in Python also makes incremental loading logic explicit instead of hiding it inside SQL.
 
-### Reset and Full Reload
-```bash
-# In Dagster UI, set full_load=True in asset config, then materialize
-# Or via code:
-config = {
-    "ingest_loans_csv": {"config": {"full_load": True}},
-    "ingest_payments_jsonl": {"config": {"full_load": True}}
-}
-```
+### dbt for transformation logic
+The transformation layer is split into dbt models because dbt is good at declarative SQL, documentation, and testable model layers.
+Staging models normalize raw fields, an intermediate model creates the joined loan-payment grain, and mart models answer the business questions.
 
-### View dbt Manifest
-```bash
-cd dbt_project
-dbt parse
-# Manifest is in target/manifest.json
-```
+### DuckDB as the local warehouse
+DuckDB keeps the project self-contained and avoids external infrastructure.
+It is also fast enough for repeated local development and simple enough to keep the setup light.
 
-## Dependencies
+### Elementary for post-run observability
+Elementary is used to generate a readable HTML report after dbt test runs.
+That provides a quick way to review test and run outcomes without opening dbt artifacts manually.
 
-### Core Versions
-- Python: >=3.12
-- Dagster: 1.13.10
-- dagster-dbt: 0.29.10
-- dbt-core: 1.10.22
-- dbt-duckdb: 1.10.1
-- DuckDB: >=1.1.0
-- pandas: >=2.0.0
-- python-dateutil: >=2.8.2
+## Dependency Justification
 
-### dbt Packages
-- dbt-utils: 1.1.1 (for referential_integrity test macro)
+- `dagster==1.13.10` is the orchestration engine that defines and runs the asset graph.
+- `dagster-dg-cli==1.13.10` is needed because this project uses the newer `dg` workflow for local Dagster development.
+- `dagster-dbt==0.29.10` connects the dbt project to Dagster so the dbt models appear as assets.
+- `dagster-webserver==1.13.10` provides the local Dagster UI used to inspect and materialize assets.
+- `dbt-core==1.10.22` compiles and runs the dbt models, tests, and artifacts.
+- `dbt-duckdb==1.10.1` lets dbt talk to the local DuckDB warehouse without any external database service.
+- `elementary-data==0.24.1` generates the Elementary observability report from dbt artifacts and test results.
+- `pandas==3.0.3` makes the file ingestion code simpler for CSV and JSONL parsing.
+- `ipykernel` is included so the project can be explored interactively in notebooks when debugging locally.
 
-## Troubleshooting
+## Known Limitations
 
-### DuckDB Connection Issues
-- Ensure local.duckdb file has proper permissions
-- Check that the workspace root path is correct
-- Verify DuckDB version compatibility (>=1.1.0)
+- The project is intentionally local-first, so it uses DuckDB on disk instead of a managed warehouse.
+- DuckDB file locking can interrupt dbt runs if another client, such as DBeaver, already has the database open.
+- As the live data source link is currently unavailable, the ingestion process is simulated using a data seed approach. The data is stored in the repository for easy ingestion. For production deployment, this will need to be replaced by an API or a dedicated connector to fetch data from the actual data source.
+- No scheduler has been created into this pipeline yet, it is currently running on-demand/manually.
+- The ingestion logic is incremental by timestamp or date, so late-arriving backfills will not be picked up automatically unless you run a full reload.
 
-### dbt Test Failures
-- Run `dbt debug` to verify connection
-- Check profiles.yml path matches dbt_project.yml
-- Ensure source table names match in sources.yml
+## What I Would Do With More Time
 
-### Missing Data
-- Check full_load flag setting in Dagster config
-- Verify data files exist in data/ directory
-- Check _loaded_at timestamp in tables
-
-## Next Steps
-
-1. **Customize Ingestion**: Modify asset configs for production paths/schedules
-2. **Build Transformations**: Add dbt models in dbt_project/models/
-3. **Add Tests**: Extend dbt tests for business logic validation
-4. **Schedule Runs**: Configure Dagster sensors/schedules for automation
-5. **Deploy**: Push to Dagster Cloud or self-hosted Dagster instance
-
-## Support
-
-For detailed information on specific components, see:
-- [dbt_project/README.md](dbt_project/README.md) - dbt setup and testing
-- [dagster_project/README.md](dagster_project/README.md) - Asset definitions and schema
-- [data/data_dictionary.md](data/data_dictionary.md) - Source data schemas
+- I would add more dbt unit tests and end to end tests.
+- I would do pytest on the ingestion part to make sure there is no edge case during incremental loading.
+- I would add a small CI workflow that runs Dagster checks, dbt build/test, and Elementary report generation on every pull request.
+- I would host the elementary report and dbt docs for example in github pages.
+- I would finish scheduling the Dagster job on a fixed interval.
+- I would check with end users in advance to understand the incomplete data in loans table.

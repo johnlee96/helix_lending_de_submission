@@ -4,3 +4,4 @@ dbt_packages
 target
 .user.yml
 local.duckdb
+.DS_Store

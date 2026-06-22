@@ -12,3 +12,71 @@ models:
         description: Customer identifier associated with the loan.
       - name: payment_id
         description: Payment event identifier from stg_payments.
+
+unit_tests:
+  - name: int_loans_payments_joined_left_join_works
+    model: int_loans_payments_joined
+    description: Verifies the joined grain preserves loans with and without matching payments.
+    given:
+      - input: ref('stg_loans')
+        rows:
+          - loan_id: L2001
+            customer_id: C2001
+            product_type: personal
+            principal_amount: 5000.00
+            interest_rate: 6.50
+            term_months: 24
+            origination_date: 2024-02-01
+            origination_channel: web
+            status: active
+            borrower_info: '{"segment": "prime"}'
+          - loan_id: L2002
+            customer_id: C2002
+            product_type: auto
+            principal_amount: 12000.00
+            interest_rate: 8.00
+            term_months: 48
+            origination_date: 2024-03-01
+            origination_channel: branch
+            status: active
+            borrower_info: '{"segment": "near_prime"}'
+      - input: ref('stg_payments')
+        rows:
+          - payment_id: P9001
+            loan_id: L2001
+            amount: 250.00
+            timestamp: 2024-03-01T10:00:00
+            payment_method: '{"type": "ACH"}'
+            metadata: '{"channel": "mobile"}'
+    expect:
+      rows:
+        - loan_id: L2001
+          customer_id: C2001
+          product_type: personal
+          principal_amount: 5000.00
+          interest_rate: 6.50
+          term_months: 24
+          origination_date: 2024-02-01
+          origination_channel: web
+          status: active
+          borrower_info: '{"segment": "prime"}'
+          payment_id: P9001
+          payment_amount: 250.00
+          payment_timestamp: 2024-03-01T10:00:00
+          payment_method: '{"type": "ACH"}'
+          payment_metadata: '{"channel": "mobile"}'
+        - loan_id: L2002
+          customer_id: C2002
+          product_type: auto
+          principal_amount: 12000.00
+          interest_rate: 8.00
+          term_months: 48
+          origination_date: 2024-03-01
+          origination_channel: branch
+          status: active
+          borrower_info: '{"segment": "near_prime"}'
+          payment_id: null
+          payment_amount: null
+          payment_timestamp: null
+          payment_method: null
+          payment_metadata: null
